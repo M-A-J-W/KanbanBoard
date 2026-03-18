@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<!-- Kanban Board: single-page app. Header (theme + board picker), main (toolbar + columns), card modal, alert/confirm/prompt. IDs are referenced from app.js. -->
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:;" />
+  <title>Kanban Board</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <h1 class="logo" aria-label="Kanban Board">Kanban Board</h1>
+      <div class="header-actions">
+        <button type="button" class="theme-toggle" id="themeToggle" aria-label="Theme wechseln (Hell/Dunkel)" title="Theme wechseln">
+          <span class="theme-icon theme-icon-sun" aria-hidden="true">☀</span>
+          <span class="theme-icon theme-icon-moon" aria-hidden="true">🌙</span>
+        </button>
+        <div class="board-picker-wrap">
+          <button type="button" class="board-picker-btn" id="boardPickerBtn" aria-haspopup="listbox" aria-expanded="false">
+            <span id="currentBoardName">Mein Board</span>
+            <span class="chevron">▼</span>
+          </button>
+          <div class="board-picker-dropdown" id="boardPickerDropdown" role="listbox" hidden>
+            <div class="board-picker-list" id="boardPickerList"></div>
+            <div class="board-picker-add">
+              <input type="text" id="newBoardName" placeholder="Neues Board..." maxlength="80" />
+              <button type="button" class="btn btn-primary" id="addBoardBtn">Hinzufügen</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toolbar: board title, search, priority filter. Columns are rendered by JS into #columnsWrap. -->
+  <main class="main">
+    <div class="toolbar">
+      <h2 class="board-title" id="boardTitle">Mein Board</h2>
+      <div class="toolbar-filters">
+        <label class="search-label" for="searchInput">Suche</label>
+        <div class="search-wrap">
+          <input type="search" id="searchInput" class="search-input" placeholder="Titel, Beschreibung, Tags …" aria-label="Karten durchsuchen: Titel, Beschreibung, Tags" maxlength="200" autocomplete="off" />
+          <span id="searchResultCount" class="search-result-count" aria-live="polite"></span>
+        </div>
+        <select id="priorityFilter" class="filter-select" aria-label="Priorität filtern">
+          <option value="">Alle Prioritäten</option>
+          <option value="low">Niedrig</option>
+          <option value="medium">Mittel</option>
+          <option value="high">Hoch</option>
+          <option value="urgent">Dringend</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="board-area" id="boardArea">
+      <div class="board-area-inner">
+        <div class="columns-wrap" id="columnsWrap"></div>
+        <button type="button" class="add-column-btn" id="addColumnBtn" aria-label="Neue Spalte hinzufügen"><span aria-hidden="true">+</span> Spalte hinzufügen</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Card create/edit modal; visibility and content are controlled by app.js. -->
+  <div class="modal-backdrop" id="modalBackdrop" hidden aria-hidden="true">
+    <div class="modal" id="cardModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+      <div class="modal-header">
+        <h3 id="modalTitle">Karte bearbeiten</h3>
+        <button type="button" class="modal-close" id="modalClose" aria-label="Schließen">×</button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editCardId" />
+        <input type="hidden" id="editCardColumnId" />
+        <label class="field" for="cardTitle">
+          <span>Titel</span>
+          <input type="text" id="cardTitle" placeholder="Titel der Karte" required maxlength="200" aria-required="true" />
+        </label>
+        <label class="field" for="cardDesc">
+          <span>Beschreibung</span>
+          <textarea id="cardDesc" placeholder="Beschreibung (optional)" rows="4" maxlength="2000"></textarea>
+        </label>
+        <label class="field" for="cardPriority">
+          <span>Priorität</span>
+          <select id="cardPriority" aria-label="Priorität der Karte">
+            <option value="low">Niedrig</option>
+            <option value="medium">Mittel</option>
+            <option value="high">Hoch</option>
+            <option value="urgent">Dringend</option>
+          </select>
+        </label>
+        <label class="field" for="cardDue">
+          <span>Fällig am</span>
+          <input type="date" id="cardDue" aria-label="Fälligkeitsdatum" />
+        </label>
+        <label class="field" for="cardTags">
+          <span>Tags (kommagetrennt)</span>
+          <input type="text" id="cardTags" placeholder="z.B. Bug, Frontend" maxlength="500" aria-label="Tags kommagetrennt" />
+        </label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger is-hidden" id="cardDeleteBtn">Löschen</button>
+        <div class="modal-footer-right">
+          <span class="modal-footer-hint" aria-hidden="true">Strg+Enter</span>
+          <button type="button" class="btn btn-ghost" id="modalCancelBtn">Abbrechen</button>
+          <button type="button" class="btn btn-primary" id="cardSaveBtn">Speichern</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shared dialog for confirm and prompt; one element, content switched by app.js. -->
+  <div class="alert-backdrop" id="alertBackdrop" hidden aria-hidden="true">
+    <div class="alert-box" id="alertBox" role="dialog" aria-modal="true" aria-labelledby="alertTitle">
+      <h4 class="alert-title" id="alertTitle"></h4>
+      <p class="alert-message" id="alertMessage"></p>
+      <input type="text" class="alert-input" id="alertInput" autocomplete="off" maxlength="200" aria-label="Eingabe" hidden />
+      <div class="alert-actions">
+        <button type="button" class="btn btn-ghost" id="alertCancelBtn">Abbrechen</button>
+        <button type="button" class="btn btn-primary" id="alertConfirmBtn">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
